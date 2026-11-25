@@ -1,0 +1,16 @@
+<%- include('partials/head', { pageTitle: 'התחברות', bodyClass: 'center-page' }) %>
+<div class="card narrow">
+  <div class="auth-head">
+    <span class="brand-mark big">▶</span>
+    <h1><%= siteTitle %></h1>
+    <p class="muted">התחבר כדי לצפות במצגות שלך</p>
+  </div>
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+  <form method="post" action="/login" class="stack">
+    <label class="field">שם משתמש<input name="username" value="<%= username %>" autocomplete="username" required autofocus></label>
+    <label class="field">סיסמה<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn btn-block">כניסה</button>
+  </form>
+  <p class="muted small center">אין לך חשבון? ההרשמה מתבצעת דרך קישור שתקבל מהמנהל.</p>
+</div>
+<%- include('partials/foot') %>

@@ -1,0 +1,36 @@
+<%- include('../partials/head', { pageTitle: 'הגדרות' }) %>
+<h1>הגדרות</h1>
+
+<section class="card">
+  <h2>קישור הרשמה</h2>
+  <div class="copy-row">
+    <input id="invite" class="mono" value="<%= inviteUrl %>" readonly dir="ltr">
+    <button class="btn" type="button" data-copy="#invite">העתקה</button>
+  </div>
+  <form method="post" action="/admin/invite/regenerate" class="mt" data-confirm="ליצור קישור חדש? הקישור הנוכחי יפסיק לעבוד.">
+    <button class="btn btn-ghost">יצירת קישור חדש (ביטול הקישור הנוכחי)</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>כללי</h2>
+  <form method="post" action="/admin/settings" class="stack">
+    <label class="field">שם האתר<input name="site_title" value="<%= siteTitle %>"></label>
+    <label class="check"><input type="checkbox" name="registration_open" value="1" <%= registrationOpen ? 'checked' : '' %>> ההרשמה דרך הקישור פתוחה</label>
+    <label class="check"><input type="checkbox" name="single_session" value="1" <%= singleSession ? 'checked' : '' %>> מכשיר אחד בלבד לכל משתמש (התחברות חדשה מנתקת את הקודמת – מונע שיתוף סיסמאות)</label>
+    <button class="btn">שמירה</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>שינוי סיסמת מנהל</h2>
+  <form method="post" action="/admin/account/password" class="stack">
+    <label class="field">סיסמה נוכחית<input type="password" name="current" required autocomplete="current-password"></label>
+    <div class="row">
+      <label class="field grow">סיסמה חדשה<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+      <label class="field grow">אימות<input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
+    </div>
+    <button class="btn btn-ghost">עדכון סיסמה</button>
+  </form>
+</section>
+<%- include('../partials/foot') %>

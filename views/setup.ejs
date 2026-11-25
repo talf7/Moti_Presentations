@@ -1,0 +1,13 @@
+<%- include('partials/head', { pageTitle: 'הגדרה ראשונית', bodyClass: 'center-page' }) %>
+<div class="card narrow">
+  <h1>הגדרה ראשונית</h1>
+  <p class="muted">צור את חשבון המנהל. רק לחשבון זה תהיה גישה לממשק הניהול.</p>
+  <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+  <form method="post" action="/setup" class="stack">
+    <label class="field">שם משתמש למנהל<input name="username" required autofocus></label>
+    <label class="field">סיסמה (8 תווים לפחות)<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+    <label class="field">אימות סיסמה<input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
+    <button class="btn btn-block">יצירת חשבון מנהל</button>
+  </form>
+</div>
+<%- include('partials/foot') %>

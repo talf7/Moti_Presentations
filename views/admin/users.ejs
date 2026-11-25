@@ -1,0 +1,47 @@
+<%- include('../partials/head', { pageTitle: 'משתמשים' }) %>
+<div class="page-head">
+  <h1>משתמשים</h1>
+  <a class="btn" href="/admin/users/new">+ הוספת משתמש ידנית</a>
+</div>
+<div class="toolbar">
+  <nav class="tabs">
+    <a href="/admin/users" class="<%= !filter ? 'on' : '' %>">הכל</a>
+    <a href="/admin/users?status=pending" class="<%= filter==='pending' ? 'on' : '' %>">ממתינים (<%= counts.pending || 0 %>)</a>
+    <a href="/admin/users?status=approved" class="<%= filter==='approved' ? 'on' : '' %>">מאושרים (<%= counts.approved || 0 %>)</a>
+    <a href="/admin/users?status=blocked" class="<%= filter==='blocked' ? 'on' : '' %>">חסומים (<%= counts.blocked || 0 %>)</a>
+    <a href="/admin/users?status=rejected" class="<%= filter==='rejected' ? 'on' : '' %>">נדחו (<%= counts.rejected || 0 %>)</a>
+  </nav>
+  <form class="search" method="get">
+    <% if (filter) { %><input type="hidden" name="status" value="<%= filter %>"><% } %>
+    <input name="q" value="<%= q %>" placeholder="חיפוש שם, טלפון, אימייל…">
+  </form>
+</div>
+<% const statusLabel = { pending: 'ממתין', approved: 'מאושר', rejected: 'נדחה', blocked: 'חסום' }; %>
+<% if (!users.length) { %><div class="card empty">לא נמצאו משתמשים.</div><% } else { %>
+<div class="table-wrap card flush">
+<table class="table">
+  <thead><tr><th>שם</th><th>פרטי קשר</th><th>סטטוס</th><th>זמן צפייה שנותר</th><th>צפייה אחרונה</th><th></th></tr></thead>
+  <tbody>
+  <% users.forEach(u => { %>
+    <tr>
+      <td data-label="שם"><a href="/admin/users/<%= u.id %>"><b><%= u.full_name %></b></a><div class="muted small" dir="ltr">@<%= u.username %></div></td>
+      <td data-label="קשר" class="small"><% if (u.phone) { %><div dir="ltr"><%= u.phone %></div><% } %><% if (u.email) { %><div dir="ltr"><%= u.email %></div><% } %></td>
+      <td data-label="סטטוס"><span class="status status-<%= u.status %>"><%= statusLabel[u.status] %></span></td>
+      <td data-label="נותר">
+        <% if (u.status !== 'approved') { %><span class="muted">—</span>
+        <% } else if (!u.has_grants) { %><span class="muted">לא שויכו מצגות</span>
+        <% } else if (!u.active_grants) { %><span class="badge badge-expired">פג תוקף</span>
+        <% } else { const lvl = util.remainingLevel(u.max_expiry); %>
+          <span class="badge badge-<%= lvl %>" <% if (u.max_expiry) { %>data-expires="<%= u.max_expiry %>"<% } %>><%= util.formatRemaining(u.max_expiry) %></span>
+          <div class="muted small"><%= u.active_grants %> מצגות פעילות</div>
+        <% } %>
+      </td>
+      <td data-label="צפייה אחרונה" class="small muted"><%= u.last_view ? util.formatDate(u.last_view) : '—' %></td>
+      <td><a class="btn btn-sm btn-ghost" href="/admin/users/<%= u.id %>">ניהול</a></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% } %>
+<%- include('../partials/foot') %>

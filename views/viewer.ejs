@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title><%= pres.title %> · <%= siteTitle %></title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/style.css">
+<script type="module" src="/static/js/viewer.js"></script>
+</head>
+<body class="viewer-body">
+<div id="viewer" class="viewer" data-file="<%= fileUrl %>" data-watermark="<%= watermark %>" <% if (expiresAt) { %>data-expires="<%= expiresAt %>"<% } %>>
+  <header class="vbar">
+    <a class="vbtn" href="<%= backUrl %>" title="חזרה">→ חזרה</a>
+    <div class="vtitle"><%= pres.title %></div>
+    <div class="vmeta">
+      <% if (expiresAt) { %><span class="badge badge-<%= util.remainingLevel(expiresAt) %>" data-expires="<%= expiresAt %>">נותרו <%= util.formatRemaining(expiresAt) %></span><% } %>
+    </div>
+  </header>
+  <div class="stage" id="stage">
+    <div class="loading" id="loading">טוען מצגת…</div>
+    <canvas id="canvas" dir="ltr"></canvas>
+    <div class="watermark" id="watermark"></div>
+    <button class="nav-zone nav-prev" id="prevZone" aria-label="השקף הקודם"></button>
+    <button class="nav-zone nav-next" id="nextZone" aria-label="השקף הבא"></button>
+  </div>
+  <footer class="vbar vbar-bottom">
+    <button class="vbtn" id="prev" title="הקודם">‹ הקודם</button>
+    <div class="pager"><input id="pageInput" type="number" min="1" value="1" inputmode="numeric"> / <span id="pageCount">–</span></div>
+    <button class="vbtn" id="next" title="הבא">הבא ›</button>
+    <button class="vbtn" id="fs" title="מסך מלא">⛶ מסך מלא</button>
+  </footer>
+</div>
+</body>
+</html>
