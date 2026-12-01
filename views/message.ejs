@@ -1,7 +1,0 @@
-<%- include('partials/head', { pageTitle: title, bodyClass: 'center-page' }) %>
-<div class="card narrow center">
-  <h1><%= title %></h1>
-  <p class="lead"><%= text %></p>
-  <% if (typeof link !== 'undefined' && link) { %><a class="btn" href="<%= link.href %>"><%= link.label %></a><% } else { %><a class="btn btn-ghost" href="/login">למסך ההתחברות</a><% } %>
-</div>
-<%- include('partials/foot') %>
