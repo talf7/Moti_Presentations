@@ -42,6 +42,8 @@ function errMsg(e) {
   if (/invalid invite/i.test(m)) return 'קישור ההרשמה אינו בתוקף.';
   if (/invalid setup code/i.test(m)) return 'קוד ההגדרה שגוי או שכבר נוצר מנהל.';
   if (/Email not confirmed/i.test(m)) return 'יש לכבות את "Confirm email" בהגדרות Supabase (ראה README).';
+  if (/invalid recovery code/i.test(m)) return 'שם המשתמש או קוד השחזור שגויים.';
+  if (/password too short/i.test(m)) return 'הסיסמה קצרה מדי.';
   if (/rate limit/i.test(m)) return 'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.';
   if (/Password should be/i.test(m)) return 'הסיסמה קצרה מדי (6 תווים לפחות).';
   if (/exceeded the maximum allowed size|Payload too large/i.test(m)) return 'הקובץ גדול מדי (עד 50MB).';
@@ -211,6 +213,7 @@ on(/^\/login$/, async () => {
       <label class="field">סיסמה<input type="password" name="password" autocomplete="current-password" required></label>
       <button class="btn btn-block">כניסה</button>
     </form>
+    <p class="center"><a href="#/forgot">שכחתי סיסמה</a></p>
     <p class="muted small center">אין לך חשבון? ההרשמה מתבצעת דרך קישור שתקבל מהמנהל.</p></div>`, { bare: true, title: 'התחברות' });
 });
 forms.login = async (form, fd) => {
@@ -232,6 +235,53 @@ function message(title, text, link = { href: '#/login', label: 'למסך ההת�
   shell(`<div class="card narrow center"><h1>${esc(title)}</h1><p class="lead">${esc(text)}</p>
     <a class="btn" href="${link.href}">${esc(link.label)}</a></div>`, { bare: true, title });
 }
+
+// ---------- forgot password
+on(/^\/forgot$/, () => {
+  shell(`<div class="card narrow">
+    <div class="auth-head"><span class="brand-mark big">▶</span><h1>שכחתי סיסמה</h1>
+      <p class="muted">הזן את שם המשתמש שלך. הבקשה תגיע למנהל, והוא יקבע לך סיסמה חדשה וימסור לך אותה.</p></div>
+    <form data-form="forgot" class="stack" data-busy="שולח…">
+      <label class="field">שם משתמש<input name="username" autocomplete="username" required autofocus dir="ltr"></label>
+      <label class="field">איך להעביר לך את הסיסמה החדשה? (טלפון או הערה, לא חובה)<textarea name="note" rows="2"></textarea></label>
+      <button class="btn btn-block">שליחת בקשה למנהל</button>
+    </form>
+    <p class="center"><a href="#/login">חזרה להתחברות</a></p>
+    <p class="muted small center">אתה המנהל? <a href="#/forgot/admin">שחזור עם קוד שחזור</a></p></div>`, { bare: true, title: 'שכחתי סיסמה' });
+});
+forms.forgot = async (form, fd) => {
+  const username = (fd.get('username') || '').trim();
+  if (!username) throw new Error('יש להזין שם משתמש.');
+  await q(sb.rpc('request_password_reset', { p_username: username, p_note: fd.get('note') || null }));
+  message('הבקשה נשלחה', 'אם שם המשתמש קיים, המנהל יקבל את הבקשה ויעביר לך סיסמה חדשה. אחרי זה תוכל להתחבר כרגיל.');
+};
+
+on(/^\/forgot\/admin$/, () => {
+  shell(`<div class="card narrow">
+    <div class="auth-head"><span class="brand-mark big">▶</span><h1>שחזור סיסמת מנהל</h1>
+      <p class="muted">את קוד השחזור שמרת מדף ההגדרות. אחרי השחזור יינתן לך קוד חדש.</p></div>
+    <form data-form="adminRecover" class="stack" data-busy="בודק…">
+      <label class="field">שם משתמש של המנהל<input name="username" autocomplete="username" required dir="ltr"></label>
+      <label class="field">קוד שחזור<input name="code" required dir="ltr" class="mono" autocomplete="off"></label>
+      <div class="row">
+        <label class="field grow">סיסמה חדשה (8 תווים לפחות)<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+        <label class="field grow">אימות סיסמה<input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
+      </div>
+      <button class="btn btn-block">קביעת סיסמה חדשה</button>
+    </form>
+    <p class="center"><a href="#/login">חזרה להתחברות</a></p></div>`, { bare: true, title: 'שחזור סיסמת מנהל' });
+});
+forms.adminRecover = async (form, fd) => {
+  if ((fd.get('password') || '').length < 8) throw new Error('סיסמה של 8 תווים לפחות.');
+  if (fd.get('password') !== fd.get('password2')) throw new Error('הסיסמאות אינן תואמות.');
+  const code = await q(sb.rpc('admin_recover', { p_username: fd.get('username'), p_code: fd.get('code'), p_password: fd.get('password') }));
+  shell(`<div class="card narrow"><h1>הסיסמה עודכנה</h1>
+    <p class="lead">עכשיו אפשר להתחבר עם הסיסמה החדשה.</p>
+    <p><b>קוד השחזור הקודם כבר לא עובד.</b> זה הקוד החדש. שמור אותו במקום בטוח:</p>
+    <div class="copy-row"><input id="rcode" class="mono" value="${esc(code)}" readonly dir="ltr">
+      <button class="btn" data-act="copy" data-target="#rcode">העתקה</button></div>
+    <a class="btn btn-block mt" href="#/login">להתחברות</a></div>`, { bare: true, title: 'הסיסמה עודכנה' });
+};
 
 // ---------- registration
 on(/^\/register\/([\w-]+)$/, async (m) => {
@@ -477,6 +527,7 @@ on(/^\/admin$/, async () => {
   ]);
   const count = (s) => profiles.filter((p) => p.status === s).length;
   const pending = profiles.filter((p) => p.status === 'pending');
+  const resets = profiles.filter((p) => p.reset_requested_at);
   const regOpen = settings.registration_open === '1';
   shell(`<h1>לוח בקרה</h1>
   <div class="stats">
@@ -512,6 +563,23 @@ on(/^\/admin$/, async () => {
         <button class="btn btn-ghost btn-danger-text" data-act="status" data-user="${u.id}" data-status="rejected" data-confirm="לדחות את הבקשה של ${esc(u.full_name)}?">דחייה</button>
       </div>`).join('')}
   </section>
+  ${resets.length ? `<section class="card highlight">
+    <div class="card-head"><h2>בקשות לאיפוס סיסמה <span class="count">${resets.length}</span></h2></div>
+    ${resets.map((u) => `<div class="pending">
+        <div class="pending-info">
+          <div class="pending-name"><a href="#/admin/user/${u.id}">${esc(u.full_name)}</a> <span class="muted small" dir="ltr">@${esc(u.username)}</span></div>
+          <div class="kv small">
+            ${u.phone ? `<span>📞 <a href="tel:${esc(u.phone)}" dir="ltr">${esc(u.phone)}</a></span>` : ''}
+            <span class="muted">ביקש ${fmtDate(u.reset_requested_at)}</span></div>
+          ${u.reset_note ? `<div class="note">"${esc(u.reset_note)}"</div>` : ''}
+        </div>
+        <form data-form="userPassword" data-user="${u.id}" class="row">
+          <input name="password" minlength="6" required dir="ltr" placeholder="סיסמה חדשה" autocomplete="new-password" aria-label="סיסמה חדשה">
+          <button class="btn btn-ok">קביעה</button></form>
+        <button class="btn btn-ghost" data-act="dismissReset" data-user="${u.id}">התעלמות</button>
+      </div>`).join('')}
+    <p class="muted small">אחרי קביעת הסיסמה, מסור אותה למשתמש (למשל בטלפון).</p>
+  </section>` : ''}
   <div class="two-col">
     <section class="card"><h2>תוקף שמסתיים ב-3 הימים הקרובים</h2>
       ${!expiring.length ? '<p class="muted">אין.</p>' : `<ul class="list">${expiring.filter((r) => r.profiles).map((r) => `<li><a href="#/admin/user/${r.profiles.id}">${esc(r.profiles.full_name)}</a> · ${esc(r.presentations?.title)} ${badge(ts(r.expires_at))}</li>`).join('')}</ul>`}</section>
@@ -662,6 +730,7 @@ on(/^\/admin\/user\/([0-9a-f-]{36})$/, async (m) => {
       ${u.admin_note ? `<div class="note mt">📝 ${esc(u.admin_note)}</div>` : ''}
     </section>
     <section class="card"><h2>אבטחה</h2>
+      ${u.reset_requested_at ? `<div class="alert alert-error">המשתמש ביקש סיסמה חדשה (${fmtDate(u.reset_requested_at)})${u.reset_note ? `: "${esc(u.reset_note)}"` : ''}</div>` : ''}
       <form data-form="userPassword" data-user="${u.id}" class="stack">
         <label class="field">סיסמה חדשה<input name="password" minlength="6" required dir="ltr" autocomplete="new-password"></label>
         <button class="btn btn-ghost">איפוס סיסמה</button></form>
@@ -732,6 +801,10 @@ forms.addGrants = async (form, fd) => {
 forms.editUser = async (form, fd) => {
   await q(sb.from('profiles').update({ full_name: fd.get('full_name').trim(), phone: fd.get('phone').trim() || null, email: fd.get('email').trim() || null, admin_note: fd.get('admin_note').trim() || null }).eq('id', form.dataset.user));
   flash('success', 'הפרטים עודכנו.'); route();
+};
+actions.dismissReset = async (el) => {
+  await q(sb.from('profiles').update({ reset_requested_at: null, reset_note: null }).eq('id', el.dataset.user));
+  flash('success', 'הבקשה הוסרה.'); route();
 };
 forms.userPassword = async (form, fd) => {
   await q(sb.rpc('admin_set_password', { p_user: form.dataset.user, p_password: fd.get('password') }));
@@ -830,6 +903,11 @@ on(/^\/admin\/settings$/, async () => {
       <label class="check"><input type="checkbox" name="registration_open" value="1" ${s.registration_open === '1' ? 'checked' : ''}> ההרשמה דרך הקישור פתוחה</label>
       <label class="check"><input type="checkbox" name="single_session" value="1" ${s.single_session === '1' ? 'checked' : ''}> מכשיר אחד בלבד לכל משתמש (התחברות חדשה מנתקת את הקודמת – מונע שיתוף סיסמאות)</label>
       <button class="btn">שמירה</button></form></section>
+  <section class="card"><h2>קוד שחזור למנהל</h2>
+    <p class="muted small">אם תשכח את סיסמת המנהל: במסך ההתחברות ← "שכחתי סיסמה" ← "שחזור עם קוד שחזור". שמור את הקוד במקום בטוח מחוץ לאתר (למשל במנהל סיסמאות), ואל תשתף אותו.</p>
+    <div class="copy-row"><input id="rcode" class="mono" value="${esc(s.recovery_code || '')}" readonly dir="ltr">
+      <button class="btn" data-act="copy" data-target="#rcode">העתקה</button></div>
+    <button class="btn btn-ghost mt" data-act="regenRecovery" data-confirm="ליצור קוד שחזור חדש? הקוד הנוכחי יפסיק לעבוד.">יצירת קוד חדש</button></section>
   <section class="card"><h2>שינוי סיסמת מנהל</h2>
     <form data-form="adminPassword" class="stack"><div class="row">
       <label class="field grow">סיסמה חדשה<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
@@ -849,6 +927,10 @@ forms.settings = async (form, fd) => {
 actions.regenInvite = async () => {
   await q(sb.rpc('admin_regenerate_invite'));
   flash('success', 'נוצר קישור הרשמה חדש. הקישור הקודם הפסיק לעבוד.'); route();
+};
+actions.regenRecovery = async () => {
+  await q(sb.rpc('admin_regenerate_recovery'));
+  flash('success', 'נוצר קוד שחזור חדש. הקוד הקודם הפסיק לעבוד.'); route();
 };
 forms.adminPassword = async (form, fd) => {
   if (fd.get('password') !== fd.get('password2')) throw new Error('הסיסמאות אינן תואמות.');
