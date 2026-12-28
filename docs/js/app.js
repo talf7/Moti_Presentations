@@ -84,15 +84,17 @@ function shell(content, { title, bare = false, keepFlash = false } = {}) {
 }
 const loading = () => shell('<div class="spinner-inline">טוען…</div>', { keepFlash: true });
 
-function durationHtml(label = 'משך זמן הצפייה', def = 7) {
+// default: one month
+function durationHtml(label = 'משך זמן הצפייה', defAmount = 1, defUnit = 'months') {
   return `<fieldset class="duration" data-duration><legend>${esc(label)}</legend>
     <div class="chips">
       ${[[1, 'days', 'יום'], [3, 'days', '3 ימים'], [7, 'days', 'שבוע'], [14, 'days', 'שבועיים'], [1, 'months', 'חודש'], [3, 'months', '3 חודשים'], [12, 'months', 'שנה']]
-        .map(([a, u, l]) => `<button type="button" class="chip" data-amount="${a}" data-unit="${u}">${l}</button>`).join('')}
+        .map(([a, u, l]) => `<button type="button" class="chip${a === defAmount && u === defUnit ? ' on' : ''}" data-amount="${a}" data-unit="${u}">${l}</button>`).join('')}
     </div>
     <div class="row">
-      <label class="field grow">כמות<input type="number" name="amount" min="0" step="1" value="${def}" inputmode="numeric"></label>
-      <label class="field grow">יחידה<select name="unit"><option value="hours">שעות</option><option value="days" selected>ימים</option><option value="weeks">שבועות</option><option value="months">חודשים</option></select></label>
+      <label class="field grow">כמות<input type="number" name="amount" min="0" step="1" value="${defAmount}" inputmode="numeric"></label>
+      <label class="field grow">יחידה<select name="unit">${[['hours', 'שעות'], ['days', 'ימים'], ['weeks', 'שבועות'], ['months', 'חודשים']]
+        .map(([v, l]) => `<option value="${v}"${v === defUnit ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field grow">או עד תאריך<input type="date" name="until"></label>
     </div>
     <label class="check"><input type="checkbox" name="unlimited" value="1"> ללא הגבלת זמן</label>
