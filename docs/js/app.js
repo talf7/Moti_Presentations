@@ -361,13 +361,14 @@ on(/^\/my$/, async () => {
   const items = rows.filter((r) => r.presentations).sort((a, b) => a.presentations.sort_order - b.presentations.sort_order);
   const cards = items.map((g) => {
     const p = g.presentations, exp = ts(g.expires_at), active = level(exp) !== 'expired';
-    return `<div class="pcard ${active ? '' : 'is-expired'}">
+    const tag = active ? `a href="#/view/${p.id}"` : 'div';
+    return `<${tag} class="pcard ${active ? 'pcard-link' : 'is-expired'}">
       <div class="pcard-thumb"><span>▶</span></div>
       <div class="pcard-body"><h2>${esc(p.title)}</h2>${p.description ? `<p class="muted">${esc(p.description)}</p>` : ''}
         <div>${active ? (exp ? badge(exp, 'נותרו ') : badge(null)) : '<span class="badge badge-expired">תקופת הצפייה הסתיימה</span>'}</div>
         ${exp ? `<div class="muted small">בתוקף עד ${fmtDate(exp)}</div>` : ''}</div>
-      ${active ? `<a class="btn btn-block" href="#/view/${p.id}">צפייה במצגת</a>` : '<span class="btn btn-block btn-disabled">לא זמין</span>'}
-    </div>`;
+      ${active ? '<span class="btn btn-block">צפייה במצגת</span>' : '<span class="btn btn-block btn-disabled">לא זמין</span>'}
+    </${active ? 'a' : 'div'}>`;
   }).join('');
   shell(`<h1>המצגות שלי</h1>${items.length ? `<div class="grid">${cards}</div>` : '<div class="card empty">עדיין לא שויכו אליך מצגות. פנה למנהל.</div>'}`, { title: 'המצגות שלי' });
 }, { auth: 'user' });
@@ -624,24 +625,54 @@ on(/^\/admin\/users$/, async (m, params) => {
     const last = stats.filter((s) => s.user_id === u.id).map((s) => ts(s.last_view)).sort().pop();
     let remaining = '<span class="muted">—</span>';
     if (u.status === 'approved') remaining = !g.length ? '<span class="muted">לא שויכו מצגות</span>'
-      : !active.length ? '<span class="badge badge-expired">פג תוקף</span>'
-      : `${badge(max)}<div class="muted small">${active.length} מצגות פעילות</div>`;
+      : !active.length ? '<span class="badge badge-expired">המנוי הסתיים</span>'
+      : `${badge(max)}<div class="muted small">${max ? 'עד ' + fmtDate(max) + ' · ' : ''}${active.length} מצגות פעילות</div>`;
+    const name = esc(u.full_name);
+    let subActions = '';
+    if (u.status === 'pending') subActions = `<a class="btn btn-sm btn-ok" href="#/admin/user/${u.id}">אישור…</a>
+        <button class="btn btn-sm btn-ghost btn-danger-text" data-act="status" data-user="${u.id}" data-status="rejected" data-confirm="לדחות את הבקשה של ${name}?">דחייה</button>`;
+    else if (u.status === 'approved' && !g.length) subActions = `<a class="btn btn-sm btn-ok" href="#/admin/user/${u.id}">שיוך מצגות…</a>`;
+    else if (u.status === 'approved') subActions = `
+        <button class="btn btn-sm btn-ok" data-act="subExtend" data-user="${u.id}" data-days="7" title="הוספת 7 ימים">+שבוע</button>
+        <button class="btn btn-sm btn-ok" data-act="subExtend" data-user="${u.id}" data-days="30" title="הוספת 30 יום">+חודש</button>
+        ${active.length ? `<button class="btn btn-sm btn-ghost btn-danger-text" data-act="subCancel" data-user="${u.id}" data-confirm="לבטל את המנוי של ${name}? הגישה לכל המצגות תיפסק מיד.">ביטול מנוי</button>` : ''}`;
+    else if (['blocked', 'rejected'].includes(u.status)) subActions = `<button class="btn btn-sm btn-ghost" data-act="status" data-user="${u.id}" data-status="approved">הפעלה מחדש</button>`;
     return `<tr>
       <td data-label="שם"><a href="#/admin/user/${u.id}"><b>${esc(u.full_name)}</b></a><div class="muted small" dir="ltr">@${esc(u.username)}</div></td>
       <td data-label="קשר" class="small">${u.phone ? `<div dir="ltr">${esc(u.phone)}</div>` : ''}${u.email ? `<div dir="ltr">${esc(u.email)}</div>` : ''}</td>
       <td data-label="סטטוס"><span class="status status-${u.status}">${statusLabel[u.status]}</span></td>
-      <td data-label="נותר">${remaining}</td>
+      <td data-label="מנוי">${remaining}</td>
       <td data-label="צפייה אחרונה" class="small muted">${last ? fmtDate(last) : '—'}</td>
-      <td><a class="btn btn-sm btn-ghost" href="#/admin/user/${u.id}">ניהול</a></td></tr>`;
+      <td><div class="actions">${subActions}<a class="btn btn-sm btn-ghost" href="#/admin/user/${u.id}">ניהול</a></div></td></tr>`;
   }).join('');
   const tab = (s, label) => `<a href="#/admin/users${s ? `?status=${s}` : ''}" class="${filter === s || (!filter && !s) ? 'on' : ''}">${label}${s ? ` (${counts(s)})` : ''}</a>`;
   shell(`<div class="page-head"><h1>משתמשים</h1><a class="btn" href="#/admin/new-user">+ הוספת משתמש ידנית</a></div>
     <div class="toolbar"><nav class="tabs">${tab(null, 'הכל')}${tab('pending', 'ממתינים')}${tab('approved', 'מאושרים')}${tab('blocked', 'חסומים')}${tab('rejected', 'נדחו')}</nav>
       <form class="search" data-form="search" data-status="${esc(filter || '')}"><input name="q" value="${esc(term)}" placeholder="חיפוש שם, טלפון, אימייל…"></form></div>
     ${!list.length ? '<div class="card empty">לא נמצאו משתמשים.</div>' : `<div class="table-wrap card flush"><table class="table">
-      <thead><tr><th>שם</th><th>פרטי קשר</th><th>סטטוס</th><th>זמן צפייה שנותר</th><th>צפייה אחרונה</th><th></th></tr></thead>
+      <thead><tr><th>שם</th><th>פרטי קשר</th><th>סטטוס</th><th>זמן שנותר למנוי</th><th>צפייה אחרונה</th><th>פעולות</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`}`, { title: 'משתמשים' });
 }, { auth: 'admin' });
+// extend every time-limited grant of a user (from now if it already expired)
+actions.subExtend = async (el) => {
+  const days = Number(el.dataset.days);
+  const grants = await q(sb.from('grants').select('id, expires_at').eq('user_id', el.dataset.user));
+  let n = 0;
+  for (const g of grants) {
+    if (g.expires_at == null) continue;
+    const exp = new Date(Math.max(Date.now(), ts(g.expires_at)) + days * DAY).toISOString();
+    await q(sb.from('grants').update({ expires_at: exp }).eq('id', g.id)); n++;
+  }
+  flash('success', n ? `המנוי הוארך ב-${days === 7 ? 'שבוע' : days === 30 ? 'חודש' : days + ' ימים'}.` : 'למנוי אין הגבלת זמן, אין מה להאריך.');
+  route();
+};
+// stop access to all presentations right now (the user stays, can be renewed later)
+actions.subCancel = async (el) => {
+  const now = new Date().toISOString();
+  await q(sb.from('grants').update({ expires_at: now }).eq('user_id', el.dataset.user).or(`expires_at.is.null,expires_at.gt.${now}`));
+  await q(sb.rpc('admin_logout_user', { p_user: el.dataset.user }));
+  flash('success', 'המנוי בוטל והגישה למצגות הופסקה.'); route();
+};
 forms.search = async (form, fd) => {
   const p = new URLSearchParams(); if (form.dataset.status) p.set('status', form.dataset.status); if (fd.get('q')) p.set('q', fd.get('q'));
   go(`#/admin/users${p.toString() ? '?' + p : ''}`);
