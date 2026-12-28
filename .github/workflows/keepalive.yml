@@ -23,7 +23,7 @@ jobs:
           KEY=$(grep -oP "supabaseAnonKey:\s*'\K[^']+" docs/config.js)
           code=$(curl -s -o response.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/public_info" \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            -H "Content-Type: application/json" -d '{}')
+            -H "Content-Type: application/json" -d '{}') || code=000
           echo "HTTP $code"; cat response.txt; echo
           if [ "$code" != "200" ]; then
             echo "::error::Supabase did not answer (HTTP $code). If the project is paused, open supabase.com and click Resume project."
