@@ -56,7 +56,15 @@ async function q(promise) {
 }
 
 // ---------------------------------------------------------------- state
-const state = { session: null, profile: null, siteTitle: 'מצגות', flash: null };
+const state = { session: null, profile: null, siteTitle: 'מצגות', flash: null, dur: { amount: 1, unit: 'months' } };
+const UNITS = { hours: 'שעות', days: 'ימים', weeks: 'שבועות', months: 'חודשים' };
+// admin's default viewing period, stored in settings as "<amount>:<unit>"
+function parseDur(v) {
+  const [a, u] = String(v || '').split(':');
+  const amount = parseInt(a, 10);
+  return amount > 0 && UNITS[u] ? { amount, unit: u } : { amount: 1, unit: 'months' };
+}
+const durText = (d) => d.amount === 1 ? { hours: 'שעה', days: 'יום', weeks: 'שבוע', months: 'חודש' }[d.unit] : `${d.amount} ${UNITS[d.unit]}`;
 const flash = (type, msg) => { state.flash = { type, msg }; };
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 const inviteUrl = (code) => `${location.origin}${location.pathname}#/register/${code}`;
@@ -85,7 +93,7 @@ function shell(content, { title, bare = false, keepFlash = false } = {}) {
 const loading = () => shell('<div class="spinner-inline">טוען…</div>', { keepFlash: true });
 
 // default: one month
-function durationHtml(label = 'משך זמן הצפייה', defAmount = 1, defUnit = 'months') {
+function durationHtml(label = 'משך זמן הצפייה', defAmount = state.dur.amount, defUnit = state.dur.unit) {
   return `<fieldset class="duration" data-duration><legend>${esc(label)}</legend>
     <div class="chips">
       ${[[1, 'days', 'יום'], [3, 'days', '3 ימים'], [7, 'days', 'שבוע'], [14, 'days', 'שבועיים'], [1, 'months', 'חודש'], [3, 'months', '3 חודשים'], [12, 'months', 'שנה']]
@@ -505,7 +513,9 @@ async function openViewer(pres, { expires, watermark, back }) {
 const statusLabel = { pending: 'ממתין', approved: 'מאושר', rejected: 'נדחה', blocked: 'חסום' };
 async function getSettings() {
   const rows = await q(sb.from('settings').select('key, value'));
-  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  state.dur = parseDur(s.default_duration);
+  return s;
 }
 const allPresentations = () => q(sb.from('presentations').select('*').order('sort_order').order('created_at', { ascending: false }));
 async function upsertGrants(userId, presIds, expires) {
@@ -544,6 +554,14 @@ on(/^\/admin$/, async () => {
     <p class="muted small">שלח את הקישור הזה למי שאתה רוצה שיירשם. כל נרשם יופיע כאן לאישור שלך.</p>
     <div class="copy-row"><input id="invite" class="mono" value="${esc(inviteUrl(settings.invite_code))}" readonly dir="ltr">
       <button class="btn" data-act="copy" data-target="#invite">העתקה</button></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>זמן צפייה ברירת מחדל</h2><span class="badge badge-ok">${esc(durText(state.dur))}</span></div>
+    <p class="muted small">הזמן שמסומן מראש כשמאשרים נרשם או מוסיפים משתמש. תמיד אפשר לשנות אותו בזמן האישור.</p>
+    <form data-form="defaultDur" class="row">
+      <label class="field">כמות<input type="number" name="amount" min="1" step="1" value="${state.dur.amount}" inputmode="numeric" required style="width:90px"></label>
+      <label class="field">יחידה<select name="unit">${Object.entries(UNITS).map(([v, l]) => `<option value="${v}"${v === state.dur.unit ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <button class="btn btn-ghost">שמירה</button></form>
   </section>
   <section class="card">
     <div class="card-head"><h2>ממתינים לאישור ${pending.length ? `<span class="count">${pending.length}</span>` : ''}</h2></div>
@@ -591,6 +609,12 @@ on(/^\/admin$/, async () => {
   </div>`, { title: 'לוח בקרה' });
 }, { auth: 'admin' });
 
+forms.defaultDur = async (form, fd) => {
+  const d = parseDur(`${fd.get('amount')}:${fd.get('unit')}`);
+  await q(sb.from('settings').upsert({ key: 'default_duration', value: `${d.amount}:${d.unit}` }));
+  state.dur = d;
+  flash('success', `ברירת המחדל עודכנה: ${durText(d)}.`); route();
+};
 forms.approve = async (form, fd) => {
   const exp = expiryFrom(fd);
   if (exp === undefined) throw new Error('יש לבחור משך זמן לצפייה.');
@@ -981,6 +1005,7 @@ async function loadProfile() {
   const p = await q(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
   if (p && p.status === 'approved') state.profile = p;
   else await sb.auth.signOut();
+  if (state.profile?.role === 'admin') { try { await getSettings(); } catch (e) { console.error(e); } }
 }
 
 async function boot() {
